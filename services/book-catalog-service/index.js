@@ -55,6 +55,15 @@ const BookSchema = new mongoose.Schema(
 )
 const Book = mongoose.model("Book", BookSchema)
 
+const DEMO_BOOKS = [
+  { title: "The Pragmatic Programmer", author: "Andrew Hunt", price: 39.99, description: "A practical guide to modern software development.", stock: 25 },
+  { title: "Clean Code", author: "Robert C. Martin", price: 34.99, description: "A handbook of agile software craftsmanship.", stock: 18 },
+  { title: "Design Patterns", author: "Erich Gamma et al.", price: 44.99, description: "Reusable object-oriented software design patterns.", stock: 12 },
+  { title: "Refactoring", author: "Martin Fowler", price: 42, description: "Improving the design of existing code.", stock: 16 },
+]
+
+if ((await Book.countDocuments()) === 0) await Book.insertMany(DEMO_BOOKS)
+
 app.get("/health", (_req, res) => res.json({ status: "ok", service: "book-catalog-service" }))
 
 app.get("/", async (_req, res) => {

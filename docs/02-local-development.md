@@ -33,7 +33,13 @@ make up
 docker-compose up -d
 ```
 
-This starts: MongoDB, all 9 microservices, API Gateway, Frontend, Prometheus, Grafana, Loki, Promtail.
+This starts MongoDB, Redis, all 9 microservices, the API Gateway, and the frontend.
+
+To start the optional observability stack after the application is up, run:
+
+```bash
+make monitoring
+```
 
 ### 4. Verify services are running
 
@@ -69,8 +75,7 @@ docker-compose logs -f user-service
 ## Running Frontend Locally (without Docker)
 
 ```bash
-npm install
-npm run dev
+API_BASE_URL=http://localhost:8090 COOKIE_SECURE=false npm run dev
 ```
 
 The frontend runs on http://localhost:3000 and proxies API calls to `http://localhost:8090`.

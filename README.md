@@ -11,7 +11,9 @@ cp .env.example .env
 make up
 ```
 
-Open http://localhost:3000 — everything is running.
+Open http://localhost:3000 — the storefront and its API services are running.
+
+To start the optional observability stack (Prometheus, Grafana, Loki, and Promtail), run `make monitoring` after `make up`.
 
 ## URLs
 

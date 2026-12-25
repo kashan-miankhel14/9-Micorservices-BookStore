@@ -50,7 +50,7 @@ await mongoose.connect(MONGO_URL)
 const OrderSchema = new mongoose.Schema(
   {
     userId: { type: String, required: true },
-    items: [{ bookId: String, qty: Number }],
+    items: [{ bookId: String, title: String, price: Number, qty: Number }],
     total: { type: Number, required: true },
     payment: {
       status: String,

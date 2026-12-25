@@ -46,6 +46,8 @@ await mongoose.connect(MONGO_URL)
 
 const CartItemSchema = new mongoose.Schema({
   bookId: String,
+  title: String,
+  price: { type: Number, min: 0 },
   qty: { type: Number, default: 1, min: 1 },
 })
 
@@ -80,13 +82,24 @@ app.get("/", requireAuth, async (req, res) => {
 })
 
 app.post("/add", requireAuth, async (req, res) => {
-  const { bookId, qty = 1 } = req.body || {}
+  const { bookId, title, price, qty = 1 } = req.body || {}
   if (!bookId) return res.status(400).json({ error: "bookId required" })
   let cart = await Cart.findOne({ userId: req.user.sub })
   if (!cart) cart = await Cart.create({ userId: req.user.sub, items: [] })
   const found = cart.items.find((i) => i.bookId === bookId)
-  if (found) found.qty += qty
-  else cart.items.push({ bookId, qty })
+  if (found) {
+    found.qty += qty
+    if (title) found.title = title
+    if (typeof price === "number") found.price = price
+  } else cart.items.push({ bookId, title, price, qty })
+  await cart.save()
+  res.json(cart)
+})
+
+app.delete("/:itemId", requireAuth, async (req, res) => {
+  const cart = await Cart.findOne({ userId: req.user.sub })
+  if (!cart) return res.status(404).json({ error: "Cart not found" })
+  cart.items = cart.items.filter((item) => item._id.toString() !== req.params.itemId)
   await cart.save()
   res.json(cart)
 })

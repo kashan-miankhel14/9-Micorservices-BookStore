@@ -7,7 +7,6 @@ import { createProxyMiddleware } from "http-proxy-middleware"
 
 const app = express()
 app.use(cors())
-app.use(express.json())
 app.use(morgan("dev"))
 
 const register = new promClient.Registry()

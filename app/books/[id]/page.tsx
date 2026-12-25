@@ -1,4 +1,6 @@
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
+import { revalidatePath } from "next/cache"
+import { cookies } from "next/headers"
 
 async function getBook(id: string) {
   const baseUrl = process.env.NEXT_PUBLIC_BASE_PATH || '';
@@ -17,16 +19,19 @@ export default async function BookDetail({ params }: { params: { id: string } })
   const data = await getBook(params.id)
   if (!data?.id) return notFound()
 
-  const addToCart = async (formData: FormData) => {
+  const addToCart = async () => {
     "use server"
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_PATH || '';
-    const url = new URL(`${baseUrl}/api/cart`, 'http://localhost:3000');
+    const apiBase = process.env.API_BASE_URL || "http://localhost:8090"
+    const token = cookies().get("token")?.value
     
     try {
-      const response = await fetch(url.toString(), {
+      const response = await fetch(`${apiBase}/cart/add`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ bookId: data.id, qty: 1 }),
+        headers: {
+          "content-type": "application/json",
+          authorization: token ? `Bearer ${token}` : "",
+        },
+        body: JSON.stringify({ bookId: data.id, title: data.title, price: data.price, qty: 1 }),
       });
       
       if (!response.ok) {

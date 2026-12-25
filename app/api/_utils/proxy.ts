@@ -23,10 +23,11 @@ export async function forward(req: NextRequest, path: string, init?: RequestInit
   const headers = new Headers(init?.headers || {})
   if (token) headers.set("authorization", `Bearer ${token}`)
   headers.set("content-type", "application/json")
+  const hasBody = !["GET", "HEAD"].includes(req.method)
 
   const res = await fetch(url, {
     method: req.method,
-    body: req.body ?? (await req.text()),
+    body: hasBody ? await req.text() : undefined,
     headers,
     redirect: "manual",
   })
@@ -45,7 +46,7 @@ export function setAuthCookie(res: NextResponse, token: string | null) {
   }
   res.cookies.set("token", token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: process.env.COOKIE_SECURE === "true",
     path: "/",
     sameSite: "lax",
     maxAge: 60 * 60 * 24 * 7,

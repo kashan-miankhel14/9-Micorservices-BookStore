@@ -21,8 +21,10 @@ spec:
         - containerPort: 3000
           name: http
         env:
-        - name: NEXT_PUBLIC_API_URL
+        - name: API_BASE_URL
           value: "http://api-gateway:3000"
+        - name: COOKIE_SECURE
+          value: "true"
         livenessProbe:
           httpGet:
             path: /

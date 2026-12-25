@@ -15,7 +15,20 @@ export default function CartPage() {
   }
 
   const checkout = async () => {
-    await fetch("/api/orders", { method: "POST", credentials: "include" })
+    await fetch("/api/orders", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        items: items.map((item: any) => ({
+          bookId: item.bookId,
+          title: item.title,
+          price: item.price,
+          qty: item.qty,
+        })),
+        total,
+      }),
+    })
     mutate()
   }
 

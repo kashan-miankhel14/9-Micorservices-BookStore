@@ -12,8 +12,11 @@ export async function GET(req: NextRequest) {
     headers: { authorization: token ? `Bearer ${token}` : "" },
   })
   const text = await res.text()
-  return new NextResponse(text, {
-    status: res.status,
-    headers: { "content-type": res.headers.get("content-type") || "application/json" },
-  })
+  if (!res.ok) {
+    return new NextResponse(text, {
+      status: res.status,
+      headers: { "content-type": res.headers.get("content-type") || "application/json" },
+    })
+  }
+  return NextResponse.json({ user: JSON.parse(text) })
 }

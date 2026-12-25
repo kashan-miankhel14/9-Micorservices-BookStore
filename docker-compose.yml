@@ -1,48 +1,49 @@
+name: bookstore
+
 services:
-  mongo:
+  mongodb:
     image: mongo:7
-    container_name: mongo
+    container_name: bookstore-mongodb
     restart: unless-stopped
     ports:
       - "27017:27017"
     environment:
-      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-root}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-example}
     volumes:
-      - mongo-data:/data/db
+      - mongodb_data:/data/db
     healthcheck:
-      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand({ ping: 1 })' || exit 1"]
-      interval: 10s
+      test: ["CMD-SHELL", "mongosh --quiet -u \"$$MONGO_INITDB_ROOT_USERNAME\" -p \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval \"db.adminCommand('ping').ok\""]
+      interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 20
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    container_name: bookstore-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   api-gateway:
-    build:
-      context: ./services/api-gateway
-    container_name: api-gateway
+    build: ./services/api-gateway
+    container_name: bookstore-api-gateway
     restart: unless-stopped
     depends_on:
-      mongo:
+      mongodb:
         condition: service_healthy
-      user-service:
-        condition: service_started
-      book-catalog-service:
-        condition: service_started
-      order-service:
-        condition: service_started
-      payment-service:
-        condition: service_started
-      review-service:
-        condition: service_started
-      cart-service:
-        condition: service_started
-      recommendation-service:
-        condition: service_started
-      notification-service:
-        condition: service_started
+    ports:
+      - "${PORT_API_GATEWAY:-8090}:3000"
     environment:
       PORT: 3000
-      JWT_SECRET: ${JWT_SECRET}
+      JWT_SECRET: ${JWT_SECRET:-dev-jwt-secret-change-me}
+      NODE_ENV: development
       USERS_URL: http://user-service:3001
       BOOKS_URL: http://book-catalog-service:3002
       ORDERS_URL: http://order-service:3003
@@ -51,215 +52,202 @@ services:
       CART_URL: http://cart-service:3006
       RECS_URL: http://recommendation-service:3007
       NOTIFY_URL: http://notification-service:3008
-    ports:
-      - "${PORT_API_GATEWAY:-8090}:3000"
 
   user-service:
-    build:
-      context: ./services/user-service
+    build: ./services/user-service
     container_name: user-service
     restart: unless-stopped
     depends_on:
-      mongo:
+      mongodb:
         condition: service_healthy
-    environment:
-      PORT: 3001
-      MONGO_URL: ${MONGO_URL}
-      JWT_SECRET: ${JWT_SECRET}
     ports:
       - "3001:3001"
+    environment:
+      PORT: 3001
+      NODE_ENV: development
+      MONGO_URL: mongodb://${MONGO_ROOT_USER:-root}:${MONGO_ROOT_PASSWORD:-example}@mongodb:27017/userdb?authSource=admin
+      JWT_SECRET: ${JWT_SECRET:-dev-jwt-secret-change-me}
 
   book-catalog-service:
-    build:
-      context: ./services/book-catalog-service
+    build: ./services/book-catalog-service
     container_name: book-catalog-service
     restart: unless-stopped
     depends_on:
-      mongo:
+      mongodb:
         condition: service_healthy
-    environment:
-      PORT: 3002
-      MONGO_URL: ${MONGO_URL}
     ports:
       - "3002:3002"
+    environment:
+      PORT: 3002
+      NODE_ENV: development
+      MONGO_URL: mongodb://${MONGO_ROOT_USER:-root}:${MONGO_ROOT_PASSWORD:-example}@mongodb:27017/bookcatalogdb?authSource=admin
 
   order-service:
-    build:
-      context: ./services/order-service
+    build: ./services/order-service
     container_name: order-service
     restart: unless-stopped
     depends_on:
-      mongo:
+      mongodb:
         condition: service_healthy
-      payment-service:
-        condition: service_started
-      notification-service:
-        condition: service_started
-      cart-service:
-        condition: service_started
+    ports:
+      - "3003:3003"
     environment:
       PORT: 3003
-      MONGO_URL: ${MONGO_URL}
+      NODE_ENV: development
+      MONGO_URL: mongodb://${MONGO_ROOT_USER:-root}:${MONGO_ROOT_PASSWORD:-example}@mongodb:27017/orderdb?authSource=admin
       PAYMENT_URL: http://payment-service:3004
       NOTIFY_URL: http://notification-service:3008
       CART_URL: http://cart-service:3006
-      JWT_SECRET: ${JWT_SECRET}
-    ports:
-      - "3003:3003"
+      JWT_SECRET: ${JWT_SECRET:-dev-jwt-secret-change-me}
 
   payment-service:
-    build:
-      context: ./services/payment-service
+    build: ./services/payment-service
     container_name: payment-service
     restart: unless-stopped
-    environment:
-      PORT: 3004
+    depends_on:
+      mongodb:
+        condition: service_healthy
     ports:
       - "3004:3004"
+    environment:
+      PORT: 3004
+      NODE_ENV: development
 
   review-service:
-    build:
-      context: ./services/review-service
+    build: ./services/review-service
     container_name: review-service
     restart: unless-stopped
     depends_on:
-      mongo:
+      mongodb:
         condition: service_healthy
-    environment:
-      PORT: 3005
-      MONGO_URL: ${MONGO_URL}
-      JWT_SECRET: ${JWT_SECRET}
     ports:
       - "3005:3005"
+    environment:
+      PORT: 3005
+      NODE_ENV: development
+      MONGO_URL: mongodb://${MONGO_ROOT_USER:-root}:${MONGO_ROOT_PASSWORD:-example}@mongodb:27017/reviewdb?authSource=admin
+      JWT_SECRET: ${JWT_SECRET:-dev-jwt-secret-change-me}
 
   cart-service:
-    build:
-      context: ./services/cart-service
+    build: ./services/cart-service
     container_name: cart-service
     restart: unless-stopped
     depends_on:
-      mongo:
+      redis:
         condition: service_healthy
-    environment:
-      PORT: 3006
-      MONGO_URL: ${MONGO_URL}
-      JWT_SECRET: ${JWT_SECRET}
+      mongodb:
+        condition: service_healthy
     ports:
       - "3006:3006"
+    environment:
+      PORT: 3006
+      NODE_ENV: development
+      MONGO_URL: mongodb://${MONGO_ROOT_USER:-root}:${MONGO_ROOT_PASSWORD:-example}@mongodb:27017/cartdb?authSource=admin
+      JWT_SECRET: ${JWT_SECRET:-dev-jwt-secret-change-me}
 
   recommendation-service:
-    build:
-      context: ./services/recommendation-service
+    build: ./services/recommendation-service
     container_name: recommendation-service
     restart: unless-stopped
     depends_on:
-      mongo:
+      mongodb:
         condition: service_healthy
-      book-catalog-service:
-        condition: service_started
-      review-service:
-        condition: service_started
-    environment:
-      PORT: 3007
-      MONGO_URL: ${MONGO_URL}
-      BOOKS_URL: http://book-catalog-service:3002
-      REVIEWS_URL: http://review-service:3005
     ports:
       - "3007:3007"
+    environment:
+      PORT: 3007
+      NODE_ENV: development
+      MONGO_URL: mongodb://${MONGO_ROOT_USER:-root}:${MONGO_ROOT_PASSWORD:-example}@mongodb:27017/recommendationdb?authSource=admin
+      BOOKS_URL: http://book-catalog-service:3002
+      REVIEWS_URL: http://review-service:3005
 
   notification-service:
-    build:
-      context: ./services/notification-service
+    build: ./services/notification-service
     container_name: notification-service
     restart: unless-stopped
-    environment:
-      PORT: 3008
+    depends_on:
+      mongodb:
+        condition: service_healthy
     ports:
       - "3008:3008"
+    environment:
+      PORT: 3008
+      NODE_ENV: development
+      MONGO_URI: mongodb://mongodb:27017/notificationdb
+      JWT_SECRET: ${JWT_SECRET:-dev-jwt-secret-change-me}
 
   frontend:
     build: .
     container_name: bookstore-frontend
     restart: unless-stopped
-    ports:
-      - "${PORT_FRONTEND:-3000}:3000"
-    environment:
-      NEXT_PUBLIC_API_URL: "http://api-gateway:3000"
     depends_on:
       api-gateway:
         condition: service_started
+    ports:
+      - "${PORT_FRONTEND:-3000}:3000"
+    environment:
+      API_BASE_URL: http://api-gateway:3000
+      COOKIE_SECURE: "false"
 
   prometheus:
-    image: prom/prometheus:latest
-    container_name: prometheus
+    profiles: ["monitoring"]
+    image: prom/prometheus:v2.54.1
+    container_name: bookstore-prometheus
     restart: unless-stopped
     ports:
       - "${PORT_PROMETHEUS:-9091}:9090"
     volumes:
-      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
-      - ./monitoring/alert-rules.yml:/etc/prometheus/alert-rules.yml
-      - prometheus-data:/prometheus
-    command:
-      - "--config.file=/etc/prometheus/prometheus.yml"
-      - "--storage.tsdb.path=/prometheus"
-      - "--web.console.libraries=/etc/prometheus/console_libraries"
-      - "--web.console.templates=/etc/prometheus/consoles"
-      - "--web.enable-lifecycle"
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
+      - prometheus_data:/prometheus
     depends_on:
-      - api-gateway
-      - user-service
-      - book-catalog-service
-      - order-service
-      - payment-service
-      - review-service
-      - cart-service
-      - recommendation-service
-      - notification-service
       - frontend
 
   grafana:
-    image: grafana/grafana:latest
-    container_name: grafana
+    profiles: ["monitoring"]
+    image: grafana/grafana:11.2.2
+    container_name: bookstore-grafana
     restart: unless-stopped
     ports:
       - "${PORT_GRAFANA:-3030}:3000"
     environment:
       GF_SECURITY_ADMIN_USER: admin
-      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
-      - grafana-data:/var/lib/grafana
-      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
-      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
       - prometheus
-      - loki
 
   loki:
-    image: grafana/loki:latest
-    container_name: loki
+    profiles: ["monitoring"]
+    image: grafana/loki:3.1.1
+    container_name: bookstore-loki
     restart: unless-stopped
     ports:
       - "3100:3100"
     volumes:
-      - ./monitoring/loki-config.yml:/etc/loki/local-config.yaml
-      - loki-data:/loki
+      - ./monitoring/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
     command: -config.file=/etc/loki/local-config.yaml
 
   promtail:
-    image: grafana/promtail:latest
-    container_name: promtail
+    profiles: ["monitoring"]
+    image: grafana/promtail:3.1.1
+    container_name: bookstore-promtail
     restart: unless-stopped
     volumes:
-      - ./monitoring/promtail-config.yml:/etc/promtail/config.yml
+      - ./monitoring/promtail-config.yml:/etc/promtail/config.yml:ro
       - /var/lib/docker/containers:/var/lib/docker/containers:ro
-      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     command: -config.file=/etc/promtail/config.yml
     depends_on:
       - loki
 
 volumes:
-  mongo-data:
-  prometheus-data:
-  grafana-data:
-  loki-data:
+  mongodb_data:
+  prometheus_data:
+  grafana_data:
+  loki_data:

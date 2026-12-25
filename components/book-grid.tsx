@@ -18,7 +18,7 @@ export default function BookGrid({ initialPath = "/api/books" }: { initialPath?:
       method: "POST",
       credentials: "include",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ bookId: book.id, qty: 1 }),
+      body: JSON.stringify({ bookId: book.id, title: book.title, price: book.price, qty: 1 }),
     })
     // no toast hook provided by default; optionally add one
   }
